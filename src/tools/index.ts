@@ -2,6 +2,7 @@ import { TaskDefinition } from '../types/index.js';
 import { TaskRouter } from '../router/TaskRouter.js';
 import { ResultMerger } from '../merger/ResultMerger.js';
 import { GenerationMerger } from '../merger/GenerationMerger.js';
+import { WorkflowEngine } from '../workflow/WorkflowEngine.js';
 import { config } from '../config/index.js';
 
 export interface ToolDefinition {
@@ -713,6 +714,94 @@ export const ALL_TOOLS: ToolDefinition[] = [
       });
       const result = await router.executeTask(task);
       return GenerationMerger.merge(result);
+    },
+  },
+
+  // 21. run_workflow
+  {
+    name: 'run_workflow',
+    description:
+      'Run a full autonomous workflow INSIDE this server: Planner (analyses the request and decomposes it into independent subtasks) → Parallel Workers (execute every subtask in isolation) → Verification (audits coverage and strips unsupported claims) → Merge (one final deliverable). Use this instead of orchestrating multiple tool calls yourself when a request needs planning, parallel analysis, and consolidation. Returns a single Markdown deliverable plus a transparency appendix.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        request: {
+          type: 'string',
+          description: 'The complete request to plan, decompose, execute and merge. State the goal, constraints, and the shape of output you expect.',
+        },
+        context: {
+          type: 'string',
+          description: 'Supporting material every worker should see: source code, file contents, project structure, conventions. Workers cannot read the filesystem — anything they must reason about has to be here.',
+        },
+        provider: { type: 'string', description: 'AI Provider (default: deepseek)' },
+        planner_model: { type: 'string', description: 'Model for the Planner stage (default: deepseek-chat)' },
+        worker_model: { type: 'string', description: 'Model for the parallel Workers (default: deepseek-chat)' },
+        verification_model: { type: 'string', description: 'Model for the Verification stage (default: deepseek-chat)' },
+        merge_model: { type: 'string', description: 'Model for the Merge stage (default: deepseek-chat)' },
+        include_appendix: {
+          type: 'boolean',
+          description: 'Append the plan, per-worker outputs and verification audit under the final deliverable (default: true). Set false for the merged answer alone.',
+        },
+      },
+      required: ['request'],
+    },
+    handler: async (args, router) => {
+      const run = await WorkflowEngine.run(
+        router,
+        args.request,
+        args.context || '(no additional context supplied)',
+        {
+          provider: args.provider,
+          plannerModel: args.planner_model,
+          workerModel: args.worker_model,
+          verificationModel: args.verification_model,
+          mergeModel: args.merge_model,
+        }
+      );
+
+      let md = run.finalOutput;
+
+      // A degraded run must never look like a healthy one. Surfaced at the TOP, above the
+      // deliverable, because a reader who stops after the answer still has to see it.
+      if (run.stats.planParseWarning) {
+        md = `> ⚠️ **DEGRADED RUN** — ${run.stats.planParseWarning}\n\n${md}`;
+      }
+      if (run.stats.failedWorkers > 0) {
+        md = `> ⚠️ **${run.stats.failedWorkers} of ${run.stats.subtaskCount} worker(s) FAILED.** The deliverable below is missing their portion of the analysis.\n\n${md}`;
+      }
+
+      if (args.include_appendix === false) return md;
+
+      md += `\n\n---\n\n# 🔎 Workflow Transparency Appendix\n\n`;
+      md += `| Stage | Value |\n|---|---|\n`;
+      md += `| Subtasks planned | ${run.stats.subtaskCount} |\n`;
+      md += `| Workers succeeded | ${run.stats.successfulWorkers} |\n`;
+      md += `| Workers failed | ${run.stats.failedWorkers} |\n`;
+      md += `| Total time | ${(run.stats.totalExecutionTimeMs / 1000).toFixed(1)}s |\n`;
+      md += `| Total tokens | ${run.stats.totalTokensUsed.toLocaleString()} |\n\n`;
+
+      md += `## 1. Planner Output\n\n**Analysis:** ${run.plan.analysis}\n\n**Strategy:** ${run.plan.strategy}\n\n`;
+      md += `**Subtasks:**\n\n`;
+      run.plan.subtasks.forEach((s, i) => {
+        md += `${i + 1}. **${s.name}** (\`${s.id}\`) — ${s.objective}\n`;
+      });
+      if (run.plan.successCriteria.length) {
+        md += `\n**Success criteria:**\n\n`;
+        run.plan.successCriteria.forEach((c, i) => {
+          md += `${i + 1}. ${c}\n`;
+        });
+      }
+
+      md += `\n## 2. Verification Audit\n\n${run.verification}\n`;
+
+      md += `\n## 3. Raw Worker Outputs\n\n`;
+      run.workerResults.forEach((r) => {
+        md += `<details>\n<summary><b>${r.taskName}</b> — ${r.success ? '✅' : '❌'} ${(r.executionTimeMs / 1000).toFixed(1)}s</summary>\n\n`;
+        md += r.success && r.response ? r.response.content : `❌ Failed: ${r.error || 'unknown error'}`;
+        md += `\n\n</details>\n\n`;
+      });
+
+      return md;
     },
   },
 ];

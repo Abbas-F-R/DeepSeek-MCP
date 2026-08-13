@@ -12,29 +12,21 @@ Production-ready Model Context Protocol (MCP) Server for delegating tasks from *
 - **Parallel Task Execution**: Execute concurrent audits (e.g. Code + SQL + Security + Architecture) simultaneously.
 - **Result Merger Engine**: Automatic deduplication, severity prioritization (`CRITICAL` -> `LOW`), and unified report generation.
 - **External Prompt Library**: Markdown prompt templates stored in `prompts/*.md`.
-- **20 Standalone MCP Tools**:
-  - **Review & Analysis (14 Tools)**:
-    - `review_code`
-    - `review_folder`
-    - `review_project`
-    - `review_sql`
-    - `review_architecture`
-    - `review_security`
-    - `review_performance`
-    - `write_tests`
-    - `generate_seed`
-    - `summarize`
-    - `documentation`
-    - `analyze_repository`
-    - `explain_code`
-    - `refactor_code`
-  - **Scaffolding & Code Generation (6 Tools)**:
-    - `generate_code`
-    - `generate_files`
-    - `generate_sql`
-    - `generate_tests`
-    - `generate_documentation`
-    - `generate_project`
+- **14 Standalone MCP Tools**:
+  - `review_code`
+  - `review_folder`
+  - `review_project`
+  - `review_sql`
+  - `review_architecture`
+  - `review_security`
+  - `review_performance`
+  - `write_tests`
+  - `generate_seed`
+  - `summarize`
+  - `documentation`
+  - `analyze_repository`
+  - `explain_code`
+  - `refactor_code`
 
 ---
 
@@ -56,7 +48,6 @@ DEEPSEEK_API_KEY=your_actual_deepseek_api_key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_DEFAULT_CHAT_MODEL=deepseek-chat
 DEEPSEEK_DEFAULT_REASONER_MODEL=deepseek-reasoner
-DEEPSEEK_REASONING_EFFORT=max
 
 DEFAULT_PROVIDER=deepseek
 MAX_PARALLEL_TASKS=5

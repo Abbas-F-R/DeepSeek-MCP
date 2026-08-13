@@ -1,8 +1,13 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Load environment variables from .env file
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// Load .env from THIS package, not from process.cwd(). The MCP host launches the server
+// with its own project root as cwd, so a cwd-relative lookup silently found no .env and
+// left every setting on its default. Values already present in the environment still win —
+// dotenv does not overwrite them — so a key passed via the host's config keeps priority.
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+dotenv.config({ path: path.resolve(packageRoot, '.env') });
 
 export interface Config {
   deepseek: {
@@ -10,7 +15,6 @@ export interface Config {
     baseUrl: string;
     defaultChatModel: string;
     defaultReasonerModel: string;
-    defaultReasoningEffort: string;
   };
   orchestrator: {
     defaultProvider: string;
@@ -27,7 +31,6 @@ export const config: Config = {
     baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
     defaultChatModel: process.env.DEEPSEEK_DEFAULT_CHAT_MODEL || 'deepseek-chat',
     defaultReasonerModel: process.env.DEEPSEEK_DEFAULT_REASONER_MODEL || 'deepseek-reasoner',
-    defaultReasoningEffort: process.env.DEEPSEEK_REASONING_EFFORT || 'max',
   },
   orchestrator: {
     defaultProvider: process.env.DEFAULT_PROVIDER || 'deepseek',

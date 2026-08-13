@@ -4,11 +4,6 @@ import { config } from '../../config/index.js';
 import { logger } from '../../logging/logger.js';
 import { withRetry } from '../../utils/retry.js';
 
-interface DeepSeekExtraParams {
-  reasoning_effort?: string;
-  extra_body?: { thinking: { type: 'enabled' | 'disabled' } };
-}
-
 export class DeepSeekProvider implements AIProvider {
   public readonly id = 'deepseek';
   public readonly name = 'DeepSeek AI';
@@ -72,9 +67,7 @@ export class DeepSeekProvider implements AIProvider {
       formattedMessages.unshift({ role: 'system', content: options.systemPrompt });
     }
 
-    const reasoningEffort = options.reasoningEffort ?? config.deepseek.defaultReasoningEffort;
-
-    logger.info(`[DeepSeekProvider] Starting chat request with model '${model}' (${formattedMessages.length} messages, reasoning_effort='${reasoningEffort}')`);
+    logger.info(`[DeepSeekProvider] Starting chat request with model '${model}' (${formattedMessages.length} messages)`);
 
     return await withRetry(
       async () => {
@@ -84,9 +77,7 @@ export class DeepSeekProvider implements AIProvider {
           temperature: options.temperature ?? 0.3,
           max_tokens: options.maxTokens,
           top_p: options.topP,
-          reasoning_effort: reasoningEffort,
-          extra_body: { thinking: { type: 'enabled' } },
-        } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming & DeepSeekExtraParams);
+        });
 
         const executionTimeMs = Date.now() - startTime;
         const choice = response.choices[0];
@@ -137,9 +128,7 @@ export class DeepSeekProvider implements AIProvider {
       formattedMessages.unshift({ role: 'system', content: options.systemPrompt });
     }
 
-    const reasoningEffort = options.reasoningEffort ?? config.deepseek.defaultReasoningEffort;
-
-    logger.info(`[DeepSeekProvider] Starting stream request with model '${model}' (reasoning_effort='${reasoningEffort}')`);
+    logger.info(`[DeepSeekProvider] Starting stream request with model '${model}'`);
 
     const streamResponse = await this.client.chat.completions.create({
       model,
@@ -148,9 +137,7 @@ export class DeepSeekProvider implements AIProvider {
       max_tokens: options.maxTokens,
       top_p: options.topP,
       stream: true,
-      reasoning_effort: reasoningEffort,
-      extra_body: { thinking: { type: 'enabled' } },
-    } as OpenAI.Chat.ChatCompletionCreateParamsStreaming & DeepSeekExtraParams);
+    });
 
     let fullContent = '';
     let fullReasoning = '';

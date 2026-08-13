@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { logger } from '../logging/logger.js';
 
 export class PromptManager {
@@ -8,7 +9,13 @@ export class PromptManager {
   private cache: Map<string, string> = new Map();
 
   private constructor() {
-    this.promptsDir = path.resolve(process.cwd(), 'prompts');
+    // Resolve against THIS module, not process.cwd(): an MCP server does not choose its
+    // own working directory — the host does, and it is the host's project root. Using cwd
+    // meant every tool failed with "Prompt template not found" whenever the server was
+    // launched from anywhere but this package.
+    // dist/prompts/PromptManager.js → ../../ → package root → prompts/
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    this.promptsDir = path.resolve(here, '../../prompts');
   }
 
   public static getInstance(): PromptManager {

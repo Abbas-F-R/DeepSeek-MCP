@@ -12,7 +12,6 @@ export interface ChatOptions {
   timeoutMs?: number;
   systemPrompt?: string;
   stream?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high' | 'max' | string;
 }
 
 export interface TokenUsage {
@@ -101,6 +100,52 @@ export interface GenerationResult {
   files: GeneratedFile[];
   followUps?: string[];
   parseWarning?: string;
+}
+
+/* ---------------------------------------------------------------------------
+   WorkflowEngine — Planner → Parallel Workers → Verification → Merge
+--------------------------------------------------------------------------- */
+
+export interface WorkflowSubtask {
+  id: string;
+  name: string;
+  /** Self-contained: the worker sees only this, never the other subtasks. */
+  objective: string;
+  focus: string;
+}
+
+export interface WorkflowPlan {
+  analysis: string;
+  strategy: string;
+  subtasks: WorkflowSubtask[];
+  /** What the Verification stage audits the workers against. */
+  successCriteria: string[];
+  /** Set only when the planner's JSON could not be parsed and the run degraded to a
+   *  single undecomposed worker — surfaced to the caller so the degradation is visible. */
+  parseWarning?: string;
+}
+
+export interface WorkflowRunOptions {
+  provider?: ProviderId;
+  plannerModel?: string;
+  workerModel?: string;
+  verificationModel?: string;
+  mergeModel?: string;
+}
+
+export interface WorkflowRunResult {
+  plan: WorkflowPlan;
+  workerResults: TaskResult[];
+  verification: string;
+  finalOutput: string;
+  stats: {
+    subtaskCount: number;
+    successfulWorkers: number;
+    failedWorkers: number;
+    totalExecutionTimeMs: number;
+    totalTokensUsed: number;
+    planParseWarning?: string;
+  };
 }
 
 export interface MergedReport {
