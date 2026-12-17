@@ -1,0 +1,6 @@
+[mcp_servers.ai-orchestrator]
+command = "node"
+args = ["c:/Users/User/RiderProjects/DeepSeek-MCP/dist/index.js"]
+
+[mcp_servers.ai-orchestrator.env]
+DEEPSEEK_API_KEY = "your_deepseek_api_key_here"
